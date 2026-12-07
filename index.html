@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Linux-Übungsterminal (Raspberry Pi)</title>
+<style>
+  :root{
+    --bar:#aab1f2; --bar2:#c3c8f7; --chrome:#e8e9f6; --term:#1c1c22; --fg:#e8e8e8;
+    --green:#5af26a; --blue:#8585ff; --dir:#6f8fff; --err:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1200px 700px at 20% 10%,#f4f1ea 0%,#dcd8cf 60%,#cfcac0 100%);
+    color:#222;display:flex;flex-direction:column}
+  #bar{height:40px;background:linear-gradient(#b6bcf5,#a3abee);display:flex;align-items:center;gap:12px;
+    padding:0 12px;box-shadow:0 1px 4px rgba(0,0,0,.25);flex:none}
+  #bar .ic{font-size:20px}
+  #bar .task{background:rgba(255,255,255,.45);padding:4px 12px;border-radius:5px;font-size:13px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+  #bar .sp{flex:1}
+  #clock{font-size:14px;font-weight:600}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:14px;padding:14px}
+  .win{background:var(--chrome);border-radius:9px;box-shadow:0 6px 22px rgba(0,0,0,.28);
+    display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  .title{background:linear-gradient(var(--bar2),var(--bar));padding:7px 12px;font-size:13px;display:flex;
+    align-items:center;gap:8px}
+  .title b{font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dots span{display:inline-block;width:11px;height:11px;border-radius:50%;margin-left:5px;background:#8e94d8}
+  .menu{display:flex;gap:16px;padding:5px 12px;font-size:13px;color:#4a4d75;border-bottom:1px solid #d2d4ea;background:#dfe1f4}
+  #term{flex:1;min-height:0;overflow:auto;background:var(--term);color:var(--fg);padding:10px 12px;
+    font:15px/1.5 "DejaVu Sans Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    white-space:pre-wrap;word-break:break-all;cursor:text}
+  .u{color:var(--green);font-weight:700}.p{color:var(--blue);font-weight:700}
+  .d{color:var(--dir);font-weight:700}.e{color:var(--err)}.dim{color:#9a9aa8}
+  #line{display:flex;align-items:baseline}
+  #line .ps{white-space:pre}
+  #inp{flex:1;background:transparent;border:0;outline:0;color:var(--fg);font:inherit;padding:0;margin-left:0;min-width:0;
+    caret-color:#fff}
+  .right{display:flex;flex-direction:column;gap:14px;min-height:0}
+  #fm .body{flex:1;overflow:auto;background:#fff;padding:8px 10px;min-height:0}
+  .pathbar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f3f4fb;border-bottom:1px solid #d9dbee;font-size:13px}
+  .pathbar code{background:#fff;border:1px solid #d3d5ea;border-radius:4px;padding:2px 8px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pathbar label{font-size:12px;color:#555;white-space:nowrap;user-select:none}
+  .pathbar button,.tools button{border:1px solid #b9bce0;background:#fff;border-radius:5px;padding:3px 8px;font-size:12px;cursor:pointer}
+  #tree ul{list-style:none;margin:0;padding-left:20px}
+  #tree>ul{padding-left:0}
+  .row{display:flex;align-items:center;gap:4px;padding:2px 6px;border-radius:5px;cursor:pointer;font-size:14px;line-height:1.35}
+  .row:hover{background:#eef0ff}
+  .row.cur{background:#dfe3ff;box-shadow:inset 3px 0 0 #6672ff;font-weight:600}
+  .row.neu{animation:flash 2.2s ease-out}
+  @keyframes flash{0%{background:#ffe27a}100%{background:transparent}}
+  .arr{width:14px;text-align:center;color:#777;font-size:12px}
+  .nm{overflow-wrap:anywhere}
+  #help .body{padding:10px 12px;overflow:auto;font-size:13.5px;background:#fff;flex:1}
+  #help h3{margin:6px 0 6px;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:#5b5f93}
+  .task-li{display:flex;gap:8px;align-items:flex-start;margin:3px 0}
+  .task-li.ok{color:#2a8a3a;text-decoration:line-through}
+  .task-li.lock{opacity:.5}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .chip{background:#eef0ff;border:1px solid #c9cdf0;border-radius:14px;padding:3px 10px;font:12.5px "DejaVu Sans Mono",Menlo,Consolas,monospace;cursor:pointer}
+  .chip:hover{background:#dde1ff}
+  .small{font-size:12px;color:#666;margin-top:6px}
+  main{grid-template-rows:minmax(0,1fr)}
+  .slot{min-height:0;min-width:0;display:flex;flex-direction:column}
+  .slot>.win{flex:1}
+  #slotB{flex:1.25 1 0}#slotC{flex:1 1 0}
+  .title{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+  .wbtn{border:0;background:rgba(255,255,255,.55);border-radius:5px;width:28px;height:22px;font-size:14px;line-height:1;cursor:pointer;color:#333;padding:0}
+  .wbtn:hover{background:rgba(255,255,255,.9)}
+  .win.collapsed{flex:0 0 auto}
+  .win.collapsed>:not(.title){display:none}
+  .slot:has(.win.collapsed){flex:0 0 auto !important}
+  .win.dragging{opacity:.5}
+  .win.drop{outline:3px dashed #6672ff;outline-offset:-3px}
+  .win.sel{outline:3px solid #ffb400;outline-offset:-3px}
+  #ghost{position:fixed;z-index:99;pointer-events:none;display:none;background:#6672ff;color:#fff;padding:6px 12px;border-radius:8px;font-size:13px;transform:translate(-50%,-140%);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+  #toast{position:fixed;z-index:99;bottom:14px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;display:none;max-width:90vw;text-align:center}
+  @media (max-width:900px){
+    body{height:100dvh;overflow:hidden}
+    #bar{height:32px}#bar .ic{display:none}
+    main{display:flex;flex-direction:column;gap:8px;padding:8px}
+    .right{display:contents}
+    .slot{flex:1 1 0}
+    #slotA{flex:1.3 1 0}#slotB{flex:1 1 0}#slotC{flex:.9 1 0}
+    #term{font-size:13px;padding:6px 8px}
+    .menu{display:none}
+    .title{padding:4px 10px}
+    .pathbar{padding:4px 8px}
+    #fm .body{padding:4px 8px}
+  }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="ic">🍓</span><span class="ic">🌐</span><span class="ic">📁</span><span class="ic">⌨️</span>
+  <span class="task" id="tasktitle">jm@raspberrypi: ~</span>
+  <span class="sp"></span>
+  <span id="clock"></span>
+</div>
+
+<main>
+  <div class="slot" id="slotA">
+  <section class="win" id="termwin" data-name="Terminal">
+    <div class="title"><b id="wtitle">jm@raspberrypi: ~</b><button class="wbtn swap" title="Fenster tauschen" aria-label="Fenster tauschen">⇄</button><button class="wbtn col" title="Ein- oder ausklappen" aria-label="Ein- oder ausklappen">–</button></div>
+    <div class="menu"><span>Datei</span><span>Bearbeiten</span><span>Reiter</span><span>Hilfe</span></div>
+    <div id="term">
+      <div id="out"></div>
+      <div id="line"><span class="ps" id="ps"></span><input id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Terminal-Eingabe"></div>
+    </div>
+  </section>
+  </div>
+
+  <div class="right">
+    <div class="slot" id="slotB">
+    <section class="win" id="fm" data-name="Dateimanager">
+      <div class="title"><b>📁 Dateimanager – dein Dateisystem live</b><button class="wbtn swap" title="Fenster tauschen" aria-label="Fenster tauschen">⇄</button><button class="wbtn col" title="Ein- oder ausklappen" aria-label="Ein- oder ausklappen">–</button></div>
+      <div class="pathbar">
+        <span>Ort:</span><code id="pathbar">/home/jm</code>
+        <label><input type="checkbox" id="hid"> versteckte</label>
+        <button id="reset" title="Alles zurücksetzen">↺ Neu</button>
+      </div>
+      <div class="body" id="tree"></div>
+    </section>
+    </div>
+
+    <div class="slot" id="slotC">
+    <section class="win" id="help" data-name="Übungen &amp; Spickzettel">
+      <div class="title"><b>📝 Übungen &amp; Spickzettel</b><button class="wbtn swap" title="Fenster tauschen" aria-label="Fenster tauschen">⇄</button><button class="wbtn col" title="Ein- oder ausklappen" aria-label="Ein- oder ausklappen">–</button></div>
+      <div class="body">
+        <h3>Übungen</h3>
+        <div id="tasks"></div>
+        <h3>Spickzettel (anklicken = in Terminal einfügen)</h3>
+        <div class="chips" id="chips"></div>
+        <div class="small">Tipps: <b>Tab</b> vervollständigt Namen · <b>↑ / ↓</b> holt frühere Befehle · <b>Fenster tauschen:</b> Titelleiste gedrückt halten und auf ein anderes Fenster ziehen, oder bei zwei Fenstern ⇄ antippen · <b>–</b> klappt ein Fenster zu · Klick auf einen Ordner im Dateimanager führt <code>cd</code> aus · <code>help</code> zeigt alle Befehle.</div>
+      </div>
+    </section>
+    </div>
+  </div>
+</main>
+<div id="ghost"></div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+const HOME='/home/jm', USER='jm', HOST='raspberrypi', KEY='pi-uebungsterminal-v1';
+const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const now=()=>Date.now();
+const D=(c)=>({t:'d',c:c||{},m:now()});
+const F=(s)=>({t:'f',s:s||'',m:now()});
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+let fs, cwd=HOME, oldcwd=HOME, hist=[], histIdx=0, done=[false,false,false,false,false];
+let open=new Set(['/','/home',HOME]), fresh=new Set(), showHidden=false;
+
+function initFS(){
+  fs=D({
+    home:D({jm:D({Bilder:D(),Dokumente:D(),Downloads:D(),Musik:D(),Videos:D(),Schreibtisch:D(),
+      'willkommen.txt':F('Hallo! Das ist deine erste Datei.\nLies sie mit: cat willkommen.txt\n')})}),
+    etc:D({hostname:F('raspberrypi\n')}),
+    tmp:D(), usr:D({bin:D()})
+  });
+  cwd=HOME;oldcwd=HOME;done=[false,false,false,false,false];
+  open=new Set(['/','/home',HOME]);
+}
+function save(){ try{localStorage.setItem(KEY,JSON.stringify({fs,cwd,done}));}catch(e){} }
+function load(){
+  try{
+    const r=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(r&&r.fs&&r.fs.t==='d'){fs=r.fs;cwd=r.cwd||HOME;oldcwd=cwd;done=r.done||done;return true;}
+  }catch(e){}
+  return false;
+}
+
+/* ---------- Pfade ---------- */
+function norm(p){
+  if(p==='~'||p.startsWith('~/')) p=HOME+p.slice(1);
+  const parts=p.startsWith('/')?[]:cwd.split('/').filter(Boolean);
+  for(const s of p.split('/')){ if(!s||s==='.')continue; if(s==='..')parts.pop(); else parts.push(s); }
+  return '/'+parts.join('/');
+}
+function get(abs){
+  let n=fs;
+  for(const s of abs.split('/').filter(Boolean)){
+    if(n.t!=='d'||!has(n.c,s))return null; n=n.c[s];
+  }
+  return n;
+}
+function split(abs){
+  const parts=abs.split('/').filter(Boolean); const name=parts.pop();
+  const pp='/'+parts.join('/');
+  return {parent:get(pp),name,parentPath:pp};
+}
+function short(p){ if(p===HOME)return '~'; if(p.startsWith(HOME+'/'))return '~'+p.slice(HOME.length); return p; }
+function sorted(a){ return a.slice().sort((x,y)=>x.localeCompare(y,'de',{sensitivity:'base'})); }
+function allPaths(n=fs,p='',s=new Set()){
+  s.add(p||'/');
+  if(n.t==='d') for(const k of Object.keys(n.c)) allPaths(n.c[k],p+'/'+k,s);
+  return s;
+}
+function clone(n){ return JSON.parse(JSON.stringify(n)); }
+function stamp(n){ n.m=now(); return n; }
+
+/* ---------- Tokenizer ---------- */
+function tokenize(s){
+  const t=[]; let cur=null,q=null;
+  const push=()=>{ if(cur!==null){t.push({v:cur});cur=null;} };
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(q){ if(ch===q)q=null; else cur+=ch; continue; }
+    if(ch==='"'||ch==="'"){ q=ch; if(cur===null)cur=''; continue; }
+    if(/\s/.test(ch)){push();continue;}
+    if(ch==='>'){ push(); if(s[i+1]==='>'){t.push({op:'>>'});i++;} else t.push({op:'>'}); continue; }
+    if(ch===';'){push();t.push({op:';'});continue;}
+    if(ch==='&'&&s[i+1]==='&'){push();t.push({op:'&&'});i++;continue;}
+    if(ch==='|'){push();t.push({op:'|'});continue;}
+    if(cur===null)cur=''; cur+=ch;
+  }
+  if(q)return null; push(); return t;
+}
+function pa(args){
+  const f=new Set(),rest=[]; let end=false;
+  for(const a of args){
+    if(!end&&a==='--'){end=true;continue;}
+    if(!end&&a.length>1&&a[0]==='-') for(const c of a.slice(1)) f.add(c);
+    else rest.push(a);
+  }
+  return {f,rest};
+}
+
+/* ---------- Ausgabe ---------- */
+let buf=[];
+const out=(t,c)=>buf.push({t,c});
+const err=(t)=>buf.push({t:t+'\n',c:'e',err:1});
+const outEl=document.getElementById('out'), termEl=document.getElementById('term'), inp=document.getElementById('inp');
+function render(pieces){
+  for(const p of pieces){
+    if(p.c){ const s=document.createElement('span'); s.className=p.c; s.textContent=p.t; outEl.appendChild(s); }
+    else outEl.appendChild(document.createTextNode(p.t));
+  }
+}
+function promptHTML(){
+  return '<span class="u">'+USER+'@'+HOST+'</span><span class="p">:'+esc(short(cwd))+' $</span> ';
+}
+function fmtDate(ts){
+  const d=new Date(ts),M=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  return M[d.getMonth()]+' '+String(d.getDate()).padStart(2,' ')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+const bytes=s=>new TextEncoder().encode(s).length;
+
+/* ---------- Befehle ---------- */
+const CMDS={
+  pwd(){ out(cwd+'\n'); return true; },
+  whoami(){ out(USER+'\n'); return true; },
+  hostname(){ out(HOST+'\n'); return true; },
+  date(){ out(new Date().toLocaleString('de-DE',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})+'\n'); return true; },
+  uname(){ out('Linux\n'); return true; },
+  clear(){ outEl.innerHTML=''; return true; },
+  history(){ hist.forEach((h,i)=>out(String(i+1).padStart(4,' ')+'  '+h+'\n')); return true; },
+  exit(){ out('Das ist nur eine Simulation – das Fenster bleibt offen. 🙂\n','dim'); return true; },
+  nano(){ out('nano gibt es hier nicht. Schreibe Text so in eine Datei:\n  echo "mein Text" > datei.txt\n','dim'); return true; },
+  help(){
+    out('Verfügbare Befehle:\n','p');
+    [['pwd','zeigt, in welchem Ordner du bist'],
+     ['ls [-l] [-a]','Inhalt anzeigen (-l = Details, -a = auch versteckte)'],
+     ['cd ORDNER','Ordner wechseln  (cd .. = eins hoch, cd = nach Hause)'],
+     ['mkdir [-p] NAME','Ordner anlegen  (-p = auch Zwischenordner)'],
+     ['touch DATEI','leere Datei anlegen'],
+     ['echo "Text" > DATEI','Text in Datei schreiben (>> hängt an)'],
+     ['cat DATEI','Datei anzeigen'],
+     ['cp [-r] QUELLE ZIEL','kopieren (Ordner brauchen -r)'],
+     ['mv QUELLE ZIEL','verschieben oder umbenennen'],
+     ['rm [-r] NAME','löschen – endgültig, kein Papierkorb!'],
+     ['rmdir ORDNER','leeren Ordner löschen'],
+     ['tree','Baumansicht des aktuellen Ordners'],
+     ['clear','Terminal leeren'],
+     ['history','bisherige Befehle'],
+     ['mosquitto_pub …','Spielerei: tut so, als würde es MQTT senden']
+    ].forEach(([a,b])=>{ out('  '+a.padEnd(22),'u'); out(b+'\n'); });
+    return true;
+  },
+  cd(a){
+    if(a.length>1){err('bash: cd: Zu viele Argumente');return false;}
+    let arg=a.length?a[0]:'~';
+    if(arg==='-'){ arg=oldcwd; out(arg+'\n'); }
+    const abs=norm(arg), n=get(abs);
+    const shown=arg.startsWith('~')?HOME+arg.slice(1):arg;
+    if(!n){err('bash: cd: '+shown+': Datei oder Verzeichnis nicht gefunden');return false;}
+    if(n.t!=='d'){err('bash: cd: '+shown+': Kein Verzeichnis');return false;}
+    oldcwd=cwd; cwd=abs; return true;
+  },
+  ls(a){
+    const {f,rest}=pa(a); const long=f.has('l'), all=f.has('a');
+    const targets=rest.length?rest:['.']; let ok=true;
+    const line=(name,n)=>{
+      if(long){
+        out((n.t==='d'?'drwxr-xr-x':'-rw-r--r--')+' '+(n.t==='d'?2:1)+' jm jm '+String(n.t==='d'?4096:bytes(n.s)).padStart(5,' ')+' '+fmtDate(n.m||now())+' ');
+        out(name,n.t==='d'?'d':''); out('\n');
+      }
+    };
+    const files=[],dirs=[];
+    for(const t of targets){
+      const n=get(norm(t));
+      if(!n){err('ls: Zugriff auf »'+t+'« nicht möglich: Datei oder Verzeichnis nicht gefunden');ok=false;continue;}
+      (n.t==='d'?dirs:files).push([t,n]);
+    }
+    if(files.length){
+      if(long) files.forEach(([t,n])=>line(t,n));
+      else { out(files.map(x=>x[0]).join('  ')+'\n'); }
+    }
+    dirs.forEach(([t,n],i)=>{
+      if(targets.length>1){ if(i>0||files.length)out('\n'); out(t+':\n'); }
+      let names=sorted(Object.keys(n.c));
+      if(!all) names=names.filter(k=>k[0]!=='.');
+      const entries=[];
+      if(all){ entries.push(['.',n],['..',n]); }
+      names.forEach(k=>entries.push([k,n.c[k]]));
+      if(long) entries.forEach(([k,c])=>line(k,c));
+      else if(entries.length){
+        entries.forEach(([k,c],j)=>{ out(k,c.t==='d'?'d':''); out(j<entries.length-1?'  ':'\n'); });
+      }
+    });
+    return ok;
+  },
+  mkdir(a){
+    const {f,rest}=pa(a); if(!rest.length){err('mkdir: Operand fehlt');return false;}
+    let ok=true;
+    for(const x of rest){
+      const abs=norm(x), ex=get(abs);
+      if(ex){
+        if(f.has('p')&&ex.t==='d')continue;
+        err('mkdir: das Verzeichnis »'+x+'« kann nicht angelegt werden: Datei existiert bereits'); ok=false; continue;
+      }
+      const parts=abs.split('/').filter(Boolean); let n=fs, bad=null;
+      for(let i=0;i<parts.length;i++){
+        const s=parts[i], last=i===parts.length-1;
+        if(has(n.c,s)){ n=n.c[s]; if(n.t!=='d'){bad='Kein Verzeichnis';break;} continue; }
+        if(!last&&!f.has('p')){bad='Datei oder Verzeichnis nicht gefunden';break;}
+        n.c[s]=D(); n.m=now(); n=n.c[s];
+      }
+      if(bad){err('mkdir: das Verzeichnis »'+x+'« kann nicht angelegt werden: '+bad);ok=false;}
+    }
+    return ok;
+  },
+  touch(a){
+    const {rest}=pa(a); if(!rest.length){err('touch: Dateioperand fehlt');return false;}
+    let ok=true;
+    for(const x of rest){
+      const abs=norm(x), n=get(abs);
+      if(n){n.m=now();continue;}
+      const sp=split(abs);
+      if(!sp.parent){err('touch: das Berühren von »'+x+'« ist nicht möglich: Datei oder Verzeichnis nicht gefunden');ok=false;continue;}
+      if(sp.parent.t!=='d'){err('touch: das Berühren von »'+x+'« ist nicht möglich: Kein Verzeichnis');ok=false;continue;}
+      sp.parent.c[sp.name]=F(''); sp.parent.m=now();
+    }
+    return ok;
+  },
+  cat(a){
+    const {rest}=pa(a); let ok=true;
+    for(const x of rest){
+      const n=get(norm(x));
+      if(!n){err('cat: '+x+': Datei oder Verzeichnis nicht gefunden');ok=false;continue;}
+      if(n.t==='d'){err('cat: '+x+': Ist ein Verzeichnis');ok=false;continue;}
+      out(n.s);
+    }
+    return ok;
+  },
+  rm(a){
+    const {f,rest}=pa(a); const rec=f.has('r')||f.has('R'), force=f.has('f');
+    if(!rest.length){ if(!force)err('rm: Operand fehlt'); return force; }
+    let ok=true;
+    for(const x of rest){
+      const abs=norm(x), n=get(abs);
+      if(abs==='/'){err('rm: Es ist gefährlich, rekursiv auf »/« zu operieren');ok=false;continue;}
+      if(!n){ if(!force){err('rm: »'+x+'« kann nicht entfernt werden: Datei oder Verzeichnis nicht gefunden');ok=false;} continue; }
+      if(n.t==='d'&&!rec){err('rm: »'+x+'« kann nicht entfernt werden: Ist ein Verzeichnis');ok=false;continue;}
+      const sp=split(abs); delete sp.parent.c[sp.name]; sp.parent.m=now();
+    }
+    return ok;
+  },
+  rmdir(a){
+    const {rest}=pa(a); if(!rest.length){err('rmdir: Operand fehlt');return false;}
+    let ok=true;
+    for(const x of rest){
+      const abs=norm(x), n=get(abs);
+      if(!n){err('rmdir: Entfernen von »'+x+'« fehlgeschlagen: Datei oder Verzeichnis nicht gefunden');ok=false;continue;}
+      if(n.t!=='d'){err('rmdir: Entfernen von »'+x+'« fehlgeschlagen: Kein Verzeichnis');ok=false;continue;}
+      if(Object.keys(n.c).length){err('rmdir: Entfernen von »'+x+'« fehlgeschlagen: Verzeichnis nicht leer');ok=false;continue;}
+      if(abs==='/'){err('rmdir: Entfernen von »/« fehlgeschlagen: Das Gerät oder die Ressource ist belegt');ok=false;continue;}
+      const sp=split(abs); delete sp.parent.c[sp.name];
+    }
+    return ok;
+  },
+  cp(a){ return copyMove(a,false); },
+  mv(a){ return copyMove(a,true); },
+  echo(a){
+    let nl=true; if(a[0]==='-n'){nl=false;a=a.slice(1);}
+    out(a.join(' ')+(nl?'\n':'')); return true;
+  },
+  tree(a){
+    const {f,rest}=pa(a); const t=rest[0]||'.'; const n=get(norm(t));
+    if(!n){err(t+' [Fehler beim Öffnen des Verzeichnisses]');return false;}
+    out(t+'\n','d'); const c={d:0,f:0};
+    if(n.t==='d') walk(n,'',c,f.has('a'));
+    out('\n'+c.d+' Verzeichnisse, '+c.f+' Dateien\n'); return true;
+  },
+  mosquitto_pub(a){
+    let host='localhost',topic=null,msg=null,q=0,dbg=false;
+    for(let i=0;i<a.length;i++){
+      const x=a[i];
+      if(x==='-h')host=a[++i]; else if(x==='-t')topic=a[++i]; else if(x==='-m')msg=a[++i];
+      else if(x==='-q')q=parseInt(a[++i],10)||0; else if(x==='-d')dbg=true;
+    }
+    if(topic===null){err('Error: You must specify a topic to publish to.');err("Use 'mosquitto_pub --help' for help.");return false;}
+    if(msg===null){err('Error: Both topic and message must be supplied.');err("Use 'mosquitto_pub --help' for help.");return false;}
+    if(dbg){
+      out('Client null sending CONNECT\nClient null received CONNACK (0)\n');
+      out("Client null sending PUBLISH (d0, q"+q+", r0, m1, '"+topic+"', ... ("+bytes(msg)+' bytes))\n');
+      if(q===1)out('Client null received PUBACK (Mid: 1, RC:0)\n');
+      if(q===2)out('Client null received PUBREC (Mid: 1)\nClient null sending PUBREL (Mid: 1)\nClient null received PUBCOMP (Mid: 1)\n');
+      out('Client null sending DISCONNECT\n');
+    }
+    return true;
+  }
+};
+function walk(n,prefix,c,all){
+  const keys=sorted(Object.keys(n.c)).filter(k=>all||k[0]!=='.');
+  keys.forEach((k,i)=>{
+    const last=i===keys.length-1, ch=n.c[k];
+    out(prefix+(last?'└── ':'├── ')); out(k,ch.t==='d'?'d':''); out('\n');
+    if(ch.t==='d'){c.d++;walk(ch,prefix+(last?'    ':'│   '),c,all);} else c.f++;
+  });
+}
+function copyMove(args,move){
+  const nm=move?'mv':'cp';
+  const {f,rest}=pa(args);
+  if(!rest.length){err(nm+': Operand fehlt');return false;}
+  if(rest.length<2){err(nm+': Zieloperand fehlt nach »'+rest[0]+'«');return false;}
+  const dst=rest.pop(), dabs=norm(dst), dn=get(dabs), dstIsDir=dn&&dn.t==='d';
+  if(rest.length>1&&!dstIsDir){err(nm+': Ziel »'+dst+'« ist kein Verzeichnis');return false;}
+  let ok=true;
+  for(const s of rest){
+    const sabs=norm(s), sn=get(sabs);
+    if(!sn){err(nm+': »'+s+'« kann nicht zum Lesen geöffnet werden: Datei oder Verzeichnis nicht gefunden');ok=false;continue;}
+    if(!move&&sn.t==='d'&&!(f.has('r')||f.has('R'))){err('cp: -r nicht angegeben; Verzeichnis »'+s+'« wird ausgelassen');ok=false;continue;}
+    let tpar,tname,tabs;
+    if(dstIsDir){ tname=sabs.split('/').pop(); tpar=dn; tabs=(dabs==='/'?'':dabs)+'/'+tname; }
+    else {
+      const sp=split(dabs);
+      if(!sp.parent||sp.parent.t!=='d'){err(nm+': das Erzeugen von »'+dst+'« ist nicht möglich: Datei oder Verzeichnis nicht gefunden');ok=false;continue;}
+      tpar=sp.parent; tname=sp.name; tabs=dabs;
+    }
+    if(tabs===sabs){err(nm+': »'+s+'« und »'+dst+'« sind identisch (nicht kopiert)'.replace('(nicht kopiert)',move?'':'(nicht kopiert)'));ok=false;continue;}
+    if(sn.t==='d'&&tabs.startsWith(sabs+'/')){
+      err(move?'mv: »'+s+'« kann nicht in sich selbst »'+dst+'« verschoben werden':'cp: ein Verzeichnis »'+s+'« kann nicht in sich selbst »'+dst+'« kopiert werden');
+      ok=false;continue;
+    }
+    const ex=has(tpar.c,tname)?tpar.c[tname]:null;
+    if(ex&&ex.t==='d'&&sn.t!=='d'){err(nm+': kann »'+dst+'« nicht überschreiben: Ist ein Verzeichnis');ok=false;continue;}
+    if(ex&&ex.t!=='d'&&sn.t==='d'){err(nm+': Verzeichnis »'+s+'« kann nicht mit »'+dst+'« überschrieben werden: Kein Verzeichnis');ok=false;continue;}
+    if(move){ const sp=split(sabs); const node=sn; delete sp.parent.c[sp.name]; tpar.c[tname]=node; }
+    else tpar.c[tname]=stamp(clone(sn));
+    tpar.m=now();
+  }
+  return ok;
+}
+
+/* ---------- Ausführen ---------- */
+function runCmd(toks){
+  let rIdx=toks.findIndex(t=>t.op==='>'||t.op==='>>'), redir=null;
+  let work=toks;
+  if(rIdx>=0){
+    const tgt=toks[rIdx+1];
+    if(!tgt||tgt.op){ buf.push({t:'bash: Syntaxfehler in der Nähe des unerwarteten Symbols »newline«\n',c:'e',err:1}); return false; }
+    redir={op:toks[rIdx].op,file:tgt.v};
+    work=toks.slice(0,rIdx).concat(toks.slice(rIdx+2));
+  }
+  if(work.some(t=>t.op==='|')){ err('Pipes (|) werden in diesem Übungsterminal nicht unterstützt.'); return false; }
+  let words=work.filter(t=>!t.op).map(t=>t.v);
+  if(words[0]==='sudo'){ words=words.slice(1); }
+  if(!words.length) return true;
+  const fn=CMDS[words[0]];
+  let ok;
+  if(!fn||!has(CMDS,words[0])){ err('bash: '+words[0]+': Kommando nicht gefunden.'); ok=false; }
+  else ok=fn(words.slice(1));
+  if(redir){
+    const text=buf.filter(p=>!p.err).map(p=>p.t).join('');
+    buf=buf.filter(p=>p.err);
+    const abs=norm(redir.file), ex=get(abs);
+    if(ex&&ex.t==='d'){ err('bash: '+redir.file+': Ist ein Verzeichnis'); return false; }
+    if(ex){ ex.s=(redir.op==='>>'?ex.s:'')+text; ex.m=now(); }
+    else{
+      const sp=split(abs);
+      if(!sp.parent||sp.parent.t!=='d'){ err('bash: '+redir.file+': Datei oder Verzeichnis nicht gefunden'); return false; }
+      sp.parent.c[sp.name]=F(text); sp.parent.m=now();
+    }
+  }
+  return ok;
+}
+function execLine(line){
+  const toks=tokenize(line);
+  if(toks===null){ render([{t:'bash: Syntaxfehler: unerwartetes Dateiende (Anführungszeichen nicht geschlossen)\n',c:'e'}]); return; }
+  const segs=[]; let cur=[],sep=null;
+  for(const t of toks){
+    if(t.op===';'||t.op==='&&'){ segs.push({toks:cur,sep}); cur=[]; sep=t.op; }
+    else cur.push(t);
+  }
+  segs.push({toks:cur,sep});
+  let last=true;
+  for(const s of segs){
+    if(s.sep==='&&'&&!last)break;
+    buf=[]; last=runCmd(s.toks); render(buf); buf=[];
+  }
+}
+function run(line){
+  const before=allPaths(), prevCwd=cwd;
+  const div=document.createElement('div'); div.innerHTML=promptHTML()+esc(line); outEl.appendChild(div);
+  if(line.trim()){ hist.push(line); }
+  histIdx=hist.length;
+  try{ execLine(line); }catch(e){ render([{t:'Interner Fehler: '+e.message+'\n',c:'e'}]); }
+  while(!get(cwd)) cwd=cwd.slice(0,cwd.lastIndexOf('/'))||'/';
+  const after=allPaths(); fresh=new Set();
+  after.forEach(p=>{ if(!before.has(p)){ fresh.add(p); addAncestors(p.slice(0,p.lastIndexOf('/'))||'/'); } });
+  if(cwd!==prevCwd) addAncestors(cwd);
+  refresh(); save();
+  termEl.scrollTop=termEl.scrollHeight;
+}
+function addAncestors(p){
+  open.add('/'); let acc='';
+  for(const s of p.split('/').filter(Boolean)){ acc+='/'+s; open.add(acc); }
+}
+
+/* ---------- Anzeige ---------- */
+function treeHTML(abs,n,name){
+  const dir=n.t==='d', op=open.has(abs);
+  let icon=dir?(abs===HOME?'🏠':(op?'📂':'📁')):'📄';
+  let h='<li><div class="row'+(abs===cwd?' cur':'')+(fresh.has(abs)?' neu':'')+'" data-p="'+esc(abs)+'" data-t="'+n.t+'">'+
+    '<span class="arr"'+(dir?' data-tog="1"':'')+'>'+(dir?(op?'▾':'▸'):'')+'</span><span>'+icon+'</span><span class="nm">'+esc(name)+'</span></div>';
+  if(dir&&op){
+    let keys=Object.keys(n.c); if(!showHidden)keys=keys.filter(k=>k[0]!=='.');
+    const dirs=sorted(keys.filter(k=>n.c[k].t==='d')), files=sorted(keys.filter(k=>n.c[k].t!=='d'));
+    const items=dirs.concat(files);
+    if(items.length) h+='<ul>'+items.map(k=>treeHTML((abs==='/'?'':abs)+'/'+k,n.c[k],k)).join('')+'</ul>';
+  }
+  return h+'</li>';
+}
+function refresh(){
+  document.getElementById('ps').innerHTML=promptHTML();
+  const t='jm@raspberrypi: '+short(cwd);
+  document.getElementById('wtitle').textContent=t; document.getElementById('tasktitle').textContent=t;
+  document.title='Linux-Übungsterminal – '+short(cwd);
+  document.getElementById('pathbar').textContent=cwd;
+  document.getElementById('tree').innerHTML='<ul>'+treeHTML('/',fs,'/')+'</ul>';
+  updateTasks();
+}
+const isD=p=>{const n=get(p);return !!n&&n.t==='d';};
+const TASKS=[
+  ['Lege im Home-Verzeichnis den Ordner <code>Aufgabe</code> an',()=>isD(HOME+'/Aufgabe')],
+  ['Lege darin <code>Aufgabe1</code> und <code>Aufgabe2</code> an',()=>isD(HOME+'/Aufgabe/Aufgabe1')&&isD(HOME+'/Aufgabe/Aufgabe2')],
+  ['Erstelle in Aufgabe1 die Datei <code>hallo.txt</code> mit einem Text',()=>{const n=get(HOME+'/Aufgabe/Aufgabe1/hallo.txt');return !!n&&n.t==='f'&&n.s.trim().length>0;}],
+  ['Kopiere <code>hallo.txt</code> nach Aufgabe2',()=>{const n=get(HOME+'/Aufgabe/Aufgabe2/hallo.txt');return !!n&&n.t==='f';}],
+  ['Lösche den Ordner <code>Aufgabe1</code> samt Inhalt',()=>isD(HOME+'/Aufgabe/Aufgabe2')&&!get(HOME+'/Aufgabe/Aufgabe1')]
+];
+function updateTasks(){
+  let prev=true;
+  TASKS.forEach((t,i)=>{ if(!done[i]&&prev&&t[1]())done[i]=true; prev=done[i]; });
+  const all=done.every(Boolean);
+  document.getElementById('tasks').innerHTML=TASKS.map((t,i)=>{
+    const unlocked=i===0||done[i-1];
+    return '<div class="task-li'+(done[i]?' ok':(unlocked?'':' lock'))+'"><span>'+(done[i]?'✅':(unlocked?'⬜':'🔒'))+'</span><span>'+t[0]+'</span></div>';
+  }).join('')+(all?'<div class="task-li" style="margin-top:6px">🎉 <b>Alle Übungen geschafft!</b> Probier eigene Ideen aus.</div>':'');
+}
+
+/* ---------- Eingabe ---------- */
+const CHIPS=['pwd','ls','ls -l','ls -a','cd ..','cd ~','mkdir Aufgabe','mkdir -p a/b/c','cd Aufgabe','touch datei.txt',
+  'echo "Hallo" > hallo.txt','echo "mehr" >> hallo.txt','cat hallo.txt','cp hallo.txt kopie.txt','cp -r Ordner Ordner2',
+  'mv alt.txt neu.txt','rm datei.txt','rm -r Ordner','rmdir Ordner','tree','clear','help'];
+document.getElementById('chips').innerHTML=CHIPS.map(c=>'<span class="chip">'+esc(c)+'</span>').join('');
+document.getElementById('chips').addEventListener('click',e=>{
+  const c=e.target.closest('.chip'); if(!c)return; inp.value=c.textContent; inp.focus();
+});
+document.getElementById('tree').addEventListener('click',e=>{
+  const row=e.target.closest('.row'); if(!row)return;
+  const p=row.dataset.p, isDir=row.dataset.t==='d';
+  if(e.target.dataset.tog){ open.has(p)?open.delete(p):open.add(p); refresh(); return; }
+  const q="'"+p+"'";
+  if(isDir){ open.add(p); run('cd '+q); } else run('cat '+q);
+  inp.focus();
+});
+document.getElementById('hid').addEventListener('change',e=>{ showHidden=e.target.checked; refresh(); });
+document.getElementById('reset').addEventListener('click',()=>{
+  if(!confirm('Alles zurücksetzen? Dein Dateisystem und deine Übungen werden gelöscht.'))return;
+  initFS(); hist=[]; histIdx=0; outEl.innerHTML=''; welcome(); fresh=new Set(); refresh(); save(); inp.focus();
+});
+termEl.addEventListener('click',()=>{ if(!getSelection().toString()) inp.focus(); });
+
+function lcp(a){ let p=a[0]; for(const s of a){ while(!s.startsWith(p))p=p.slice(0,-1);} return p; }
+let lastTab='';
+function complete(){
+  const v=inp.value, word=(v.match(/(\S*)$/)||['',''])[1], before=v.slice(0,v.length-word.length);
+  const isCmd=before.trim()==='';
+  let c;
+  if(isCmd) c=Object.keys(CMDS).filter(k=>k.startsWith(word)).sort();
+  else{
+    const i=word.lastIndexOf('/'), dp=word.slice(0,i+1), base=word.slice(i+1);
+    const dn=get(norm(dp||'.'));
+    c=(dn&&dn.t==='d')?sorted(Object.keys(dn.c).filter(k=>k.startsWith(base))).map(k=>dp+k+(dn.c[k].t==='d'?'/':'')):[];
+  }
+  if(!c.length)return;
+  if(c.length===1){ inp.value=before+c[0]+(isCmd?' ':''); return; }
+  const p=lcp(c);
+  if(p.length>word.length){ inp.value=before+p; return; }
+  if(lastTab===v){
+    const div=document.createElement('div'); div.innerHTML=promptHTML()+esc(v); outEl.appendChild(div);
+    render([{t:c.map(x=>x.replace(/\/$/,'')).join('  ')+'\n'}]); termEl.scrollTop=termEl.scrollHeight;
+  }
+  lastTab=v;
+}
+inp.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){ const v=inp.value; inp.value=''; lastTab=''; run(v); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); if(histIdx>0){histIdx--;inp.value=hist[histIdx];} }
+  else if(e.key==='ArrowDown'){ e.preventDefault(); if(histIdx<hist.length-1){histIdx++;inp.value=hist[histIdx];} else {histIdx=hist.length;inp.value='';} }
+  else if(e.key==='Tab'){ e.preventDefault(); complete(); }
+  else if(e.ctrlKey&&e.key.toLowerCase()==='l'){ e.preventDefault(); outEl.innerHTML=''; }
+  else if(e.ctrlKey&&e.key.toLowerCase()==='c'){
+    e.preventDefault(); const div=document.createElement('div'); div.innerHTML=promptHTML()+esc(inp.value)+'^C'; outEl.appendChild(div); inp.value='';
+  }
+  else lastTab='';
+});
+
+function welcome(){
+  render([
+    {t:'Willkommen im Raspberry-Pi-Übungsterminal! 🍓\n',c:'p'},
+    {t:'Hier kannst du gefahrlos Linux-Befehle üben. Rechts siehst du live, was sich im Dateisystem ändert.\n'},
+    {t:'Probier zum Beispiel:  '},{t:'mkdir Aufgabe',c:'u'},{t:'   oder tippe  '},{t:'help',c:'u'},{t:'\n\n'}
+  ]);
+}
+
+/* ---------- Fenster tauschen ---------- */
+const WKEY='pi-uebungsterminal-layout-v1';
+const slots=['slotA','slotB','slotC'].map(id=>document.getElementById(id));
+const wins=['termwin','fm','help'].map(id=>document.getElementById(id));
+const ghost=document.getElementById('ghost'), toastEl=document.getElementById('toast');
+let tt=null;
+function toast(m){ toastEl.textContent=m; toastEl.style.display='block'; clearTimeout(tt); tt=setTimeout(()=>{toastEl.style.display='none';},4500); }
+function hideToast(){ toastEl.style.display='none'; }
+function saveLayout(){
+  try{ localStorage.setItem(WKEY,JSON.stringify({order:slots.map(s=>s.firstElementChild.id),col:wins.filter(w=>w.classList.contains('collapsed')).map(w=>w.id)})); }catch(e){}
+}
+function updateColBtns(){ wins.forEach(w=>{ w.querySelector('.wbtn.col').textContent=w.classList.contains('collapsed')?'+':'–'; }); }
+function loadLayout(){
+  let r=null; try{ r=JSON.parse(localStorage.getItem(WKEY)||'null'); }catch(e){}
+  if(r&&Array.isArray(r.order)&&r.order.length===3&&new Set(r.order).size===3&&r.order.every(id=>wins.some(w=>w.id===id))){
+    r.order.forEach((id,i)=>slots[i].appendChild(document.getElementById(id)));
+  }
+  const col=(r&&Array.isArray(r.col))?r.col:(matchMedia('(max-width:900px)').matches?['help']:[]);
+  col.forEach(id=>{ const w=document.getElementById(id); if(w)w.classList.add('collapsed'); });
+}
+function swapWins(a,b){
+  const pa=a.parentNode,pb=b.parentNode,ph=document.createElement('span');
+  pa.replaceChild(ph,a); pb.replaceChild(a,b); pa.replaceChild(b,ph);
+  saveLayout(); termEl.scrollTop=termEl.scrollHeight;
+}
+let sel=null;
+function pickSwap(w){
+  if(!sel){ sel=w; w.classList.add('sel'); toast('Tippe jetzt bei einem anderen Fenster auf ⇄, um die beiden zu tauschen.'); return; }
+  if(sel===w){ w.classList.remove('sel'); sel=null; hideToast(); return; }
+  const a=sel; a.classList.remove('sel'); sel=null; hideToast(); swapWins(a,w);
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.wbtn.col');
+  if(c){ const w=c.closest('.win'); w.classList.toggle('collapsed'); updateColBtns(); saveLayout(); return; }
+  const s=e.target.closest('.wbtn.swap');
+  if(s) pickSwap(s.closest('.win'));
+});
+document.addEventListener('contextmenu',e=>{ if(e.target.closest('.title'))e.preventDefault(); });
+let drag=null;
+function endDrag(){
+  if(!drag)return; clearTimeout(drag.timer);
+  drag.w.classList.remove('dragging'); wins.forEach(w=>w.classList.remove('drop'));
+  ghost.style.display='none'; drag=null;
+}
+function activateDrag(){
+  drag.active=true; drag.w.classList.add('dragging');
+  ghost.textContent='⇄ '+drag.w.dataset.name; ghost.style.display='block';
+  ghost.style.left=drag.x+'px'; ghost.style.top=drag.y+'px';
+  if(navigator.vibrate)navigator.vibrate(15);
+}
+document.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('.title'); if(!t||e.target.closest('.wbtn'))return;
+  drag={w:t.closest('.win'),sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,active:false,touch:e.pointerType!=='mouse',timer:null,target:null};
+  if(drag.touch) drag.timer=setTimeout(()=>{ if(drag&&!drag.active)activateDrag(); },380);
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  drag.x=e.clientX; drag.y=e.clientY;
+  const dist=Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy);
+  if(!drag.active){
+    if(drag.touch){ if(dist>14)endDrag(); return; }
+    if(dist>6)activateDrag(); else return;
+  }
+  ghost.style.left=e.clientX+'px'; ghost.style.top=e.clientY+'px';
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const t=el&&el.closest('.win');
+  drag.target=(t&&t!==drag.w)?t:null;
+  wins.forEach(w=>w.classList.toggle('drop',w===drag.target));
+});
+document.addEventListener('pointerup',()=>{
+  if(!drag)return;
+  const a=drag.w,b=drag.target,was=drag.active; endDrag();
+  if(was&&b)swapWins(a,b);
+});
+document.addEventListener('pointercancel',endDrag);
+
+/* ---------- Start ---------- */
+if(!load()) initFS();
+if(!get(cwd)) cwd=HOME;
+loadLayout(); updateColBtns();
+welcome(); addAncestors(cwd); refresh();
+function tick(){ document.getElementById('clock').textContent=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'}); }
+tick(); setInterval(tick,15000);
+inp.focus();
+})();
+</script>
+</body>
+</html>
